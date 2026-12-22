@@ -1,0 +1,6 @@
+{
+  "name": "Implantação Digital",
+  "description": "Mapa interativo de implantação conectado ao Google Sheets para acompanhar disponibilidade, modelo de financiamento, data prevista de entrega em contrato e fase de cada unidade.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
