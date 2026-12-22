@@ -216,6 +216,33 @@ export default function App() {
     [applyLoadedRows]
   );
 
+  const loadBaseSheet = useCallback(async () => {
+    setIsLoadingSheet(true);
+    setSheetError(null);
+    try {
+      const response = await fetch(BASE_SHEET_CSV_URL, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error('Não foi possível carregar a base Página3.');
+      }
+      const csvText = await response.text();
+      const rows = parseCsvText(csvText);
+      if (rows.length === 0) {
+        throw new Error('A base Página3 está vazia.');
+      }
+      setIsUsingBaseFile(true);
+      setConnectionMode(null);
+      setMetadata(null);
+      setSelectedTab(DEFAULT_SHEET_TAB);
+      applyLoadedRows(rows, 0, null);
+    } catch (err) {
+      setSheetError(
+        err instanceof Error ? err.message : 'Erro ao carregar a base Página3.'
+      );
+    } finally {
+      setIsLoadingSheet(false);
+    }
+  }, [applyLoadedRows]);
+
   const connectSpreadsheet = useCallback(
     async (
       inputUrl: string,
@@ -307,81 +334,66 @@ export default function App() {
         }
 
         setNeedsPrivateAuth(isPrivate);
-        setSheetError(
-          publicErr instanceof Error
-            ? publicErr.message
-            : 'Não foi possível conectar à planilha.'
-        );
+        // Automatically fall back to embedded base file on Vercel/production if live sheet fails
+        try {
+          await loadBaseSheet();
+        } catch {
+          setSheetError(
+            publicErr instanceof Error
+              ? publicErr.message
+              : 'Não foi possível conectar à planilha.'
+          );
+        }
       } finally {
         setIsLoadingSheet(false);
       }
     },
-    [token, applyLoadedRows, loadOAuthTabData]
+    [token, applyLoadedRows, loadOAuthTabData, loadBaseSheet]
   );
 
-  const loadBaseSheet = useCallback(async () => {
-    setIsLoadingSheet(true);
-    setSheetError(null);
-    try {
-      const response = await fetch(BASE_SHEET_CSV_URL, { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error('Não foi possível carregar a base Página3.');
-      }
-      const csvText = await response.text();
-      const rows = parseCsvText(csvText);
-      if (rows.length === 0) {
-        throw new Error('A base Página3 está vazia.');
-      }
-      setIsUsingBaseFile(true);
-      setConnectionMode(null);
-      setMetadata(null);
-      setSelectedTab(DEFAULT_SHEET_TAB);
-      applyLoadedRows(rows, 0, null);
-    } catch (err) {
-      setSheetError(
-        err instanceof Error ? err.message : 'Erro ao carregar a base Página3.'
-      );
-    } finally {
-      setIsLoadingSheet(false);
-    }
-  }, [applyLoadedRows]);
 
-  // Automatically load the saved live Google Sheet, or fall back to bundled Página3 base
+
+  // Automatically load the saved live Google Sheet, or fall back to bundled Página3 base immediately
   useEffect(() => {
     if (didAutoConnectRef.current) return;
     didAutoConnectRef.current = true;
     if (savedConfig?.spreadsheetInput) {
-      void connectSpreadsheet(savedConfig.spreadsheetInput, {
+      connectSpreadsheet(savedConfig.spreadsheetInput, {
         tabName: savedConfig.tabTitle || DEFAULT_SHEET_TAB,
         preferredHeaderRow: savedConfig.headerRowIndex,
         preserveMapping: savedConfig.mapping,
+      }).catch(() => {
+        void loadBaseSheet();
       });
     } else {
       void loadBaseSheet();
     }
   }, [savedConfig, connectSpreadsheet, loadBaseSheet]);
 
-  // Auto-refresh interval keeps data continuously synchronized
+  // Auto-refresh interval keeps data continuously synchronized automatically
   useEffect(() => {
-    if (!spreadsheetInput.trim() || rawRows.length === 0 || autoRefreshSec === 0) {
-      return;
-    }
+    if (autoRefreshSec === 0) return;
     const timer = window.setInterval(() => {
-      void connectSpreadsheet(spreadsheetInput, {
-        tabName: selectedTab || undefined,
-        preferredHeaderRow: headerRowIndex,
-        preserveMapping: mapping,
-      });
+      if (isUsingBaseFile || !spreadsheetInput.trim()) {
+        void loadBaseSheet();
+      } else {
+        void connectSpreadsheet(spreadsheetInput, {
+          tabName: selectedTab || undefined,
+          preferredHeaderRow: headerRowIndex,
+          preserveMapping: mapping,
+        });
+      }
     }, autoRefreshSec * 1000);
     return () => window.clearInterval(timer);
   }, [
+    isUsingBaseFile,
     spreadsheetInput,
-    rawRows.length,
     autoRefreshSec,
     selectedTab,
     headerRowIndex,
     mapping,
     connectSpreadsheet,
+    loadBaseSheet,
   ]);
 
   const handleOptionalSignIn = async () => {
