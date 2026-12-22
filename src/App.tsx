@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  FileSpreadsheet,
-  Loader2,
   Move,
   RefreshCw,
   RotateCcw,
@@ -11,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   BASE_SHEET_CSV_URL,
+  DEFAULT_GOOGLE_SHEET_URL,
   DEFAULT_LOT_PINS,
   DEFAULT_SHEET_TAB,
   type LotStatusKey,
@@ -89,7 +88,7 @@ export default function App() {
 
   const savedConfig = useMemo(() => loadSavedConfig(), []);
   const [spreadsheetInput, setSpreadsheetInput] = useState(
-    savedConfig?.spreadsheetInput ?? ''
+    DEFAULT_GOOGLE_SHEET_URL || savedConfig?.spreadsheetInput || ''
   );
   const [connectionMode, setConnectionMode] = useState<ConnectionMode | null>(
     savedConfig?.connectionMode ?? null
@@ -353,15 +352,16 @@ export default function App() {
 
 
 
-  // Automatically load the saved live Google Sheet, or fall back to bundled Página3 base immediately
+  // Automatically load the configured/saved live Google Sheet, or fall back to bundled Página3 base immediately
   useEffect(() => {
     if (didAutoConnectRef.current) return;
     didAutoConnectRef.current = true;
-    if (savedConfig?.spreadsheetInput) {
-      connectSpreadsheet(savedConfig.spreadsheetInput, {
-        tabName: savedConfig.tabTitle || DEFAULT_SHEET_TAB,
-        preferredHeaderRow: savedConfig.headerRowIndex,
-        preserveMapping: savedConfig.mapping,
+    const initialSheetUrl = DEFAULT_GOOGLE_SHEET_URL || savedConfig?.spreadsheetInput || '';
+    if (initialSheetUrl) {
+      connectSpreadsheet(initialSheetUrl, {
+        tabName: savedConfig?.tabTitle || DEFAULT_SHEET_TAB,
+        preferredHeaderRow: savedConfig?.headerRowIndex ?? 0,
+        preserveMapping: savedConfig?.mapping ?? null,
       }).catch(() => {
         void loadBaseSheet();
       });
@@ -622,45 +622,6 @@ export default function App() {
       </header>
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
-        {/* Inline quick-connect bar when using local Página3 base (no live URL yet) */}
-        {!hasLiveGoogleSheet && activeView !== 'planilha' && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void connectSpreadsheet(spreadsheetInput);
-            }}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-col md:flex-row md:items-center gap-3"
-          >
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-700 whitespace-nowrap shrink-0">
-              <FileSpreadsheet className="w-4 h-4 text-slate-500" aria-hidden="true" />
-              <span>Base ativa:</span>
-              <span className="font-mono font-semibold text-slate-900">
-                {DEFAULT_SHEET_TAB}
-              </span>
-            </div>
-            <label htmlFor="quick-sheet-url" className="sr-only">
-              Cole o link da planilha Google compartilhada
-            </label>
-            <input
-              id="quick-sheet-url"
-              type="text"
-              value={spreadsheetInput}
-              onChange={(e) => setSpreadsheetInput(e.target.value)}
-              placeholder="Cole o link da planilha Google para sincronizar ao vivo (aba Página3)"
-              className="flex-1 min-w-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-            <button
-              type="submit"
-              disabled={isLoadingSheet || !spreadsheetInput.trim()}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {isLoadingSheet && (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              )}
-              Conectar
-            </button>
-          </form>
-        )}
 
         {/* Inline API error notice on Map/Table */}
         {sheetError && activeView !== 'planilha' && (

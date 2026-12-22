@@ -147,6 +147,16 @@ test('parseDeliveryDate handles BR, ISO, month/year, and serial dates', () => {
     display: '12/2027',
     year: '2027',
   });
+  assert.deepEqual(parseDeliveryDate('Dez/27'), {
+    iso: '2027-12-01',
+    display: '12/2027',
+    year: '2027',
+  });
+  assert.deepEqual(parseDeliveryDate('30-11-2027'), {
+    iso: '2027-11-30',
+    display: '30/11/2027',
+    year: '2027',
+  });
   assert.deepEqual(parseDeliveryDate('06/2029'), {
     iso: '2029-06-01',
     display: '06/2029',

@@ -388,8 +388,8 @@ export function parseDeliveryDate(raw: string): {
     }
   }
 
-  // Brazilian date: DD/MM/YYYY or DD/MM/YY
-  const brMatch = trimmed.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2}|\d{4})$/);
+  // Brazilian date: DD/MM/YYYY, DD/MM/YY, DD-MM-YYYY, or DD.MM.YYYY
+  const brMatch = trimmed.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/);
   if (brMatch) {
     const d = Number.parseInt(brMatch[1], 10);
     const m = Number.parseInt(brMatch[2], 10);
@@ -418,12 +418,13 @@ export function parseDeliveryDate(raw: string): {
     }
   }
 
-  // Portuguese month name: "Dez/2027", "Outubro 2027", "março de 2028"
+  // Portuguese month name: "Dez/2027", "Dez/27", "Outubro 2027", "março de 2028"
   const norm = normalizeText(trimmed);
-  const ptMonthMatch = norm.match(/^([a-z]+)\s*(?:de\s*)?(\d{4})$/);
+  const ptMonthMatch = norm.match(/^([a-z]+)\s*(?:de\s*)?(\d{2}|\d{4})$/);
   if (ptMonthMatch) {
     const m = PT_MONTHS[ptMonthMatch[1]];
-    const y = Number.parseInt(ptMonthMatch[2], 10);
+    const yRaw = Number.parseInt(ptMonthMatch[2], 10);
+    const y = yRaw < 100 ? 2000 + yRaw : yRaw;
     if (m && y >= 1990 && y <= 2100) {
       return {
         iso: `${y}-${pad2(m)}-01`,

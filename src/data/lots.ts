@@ -15,7 +15,10 @@ export interface LotPin {
 export const SITE_PLAN_IMAGE = "/assets/aistudio/43-Implanta__o-R02__2__93456d01.png";
 export const SITE_PLAN_WIDTH = 7096;
 export const SITE_PLAN_HEIGHT = 2585;
-export const DEFAULT_SHEET_TAB = "Página3";
+export const DEFAULT_SHEET_TAB =
+  (import.meta.env?.VITE_GOOGLE_SHEET_TAB as string | undefined)?.trim() || "Página3";
+export const DEFAULT_GOOGLE_SHEET_URL =
+  (import.meta.env?.VITE_GOOGLE_SHEET_URL as string | undefined)?.trim() || "";
 export const BASE_SHEET_CSV_URL = "/assets/aistudio/Base_Implanta__o_Casa_Tua_0607040d";
 
 // 198 unit pin positions derived directly from Página3 (Base_Implantação_Casa_Tua),
